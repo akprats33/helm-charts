@@ -100,19 +100,19 @@ loki:
       named_stores:
         aws:
           minio:
-            endpoint: loki-minio.loki.svc.cluster.local:9000
-            bucketnames: chunks,ruler,admin
-            access_key_id: <minio-access-key>
-            secret_access_key: <minio-secret-key>
+            endpoint: '{{ include "loki.minio" $ }}'
+            bucketnames: chunks
+            secret_access_key: '{{ $.Values.minio.rootPassword }}'
+            access_key_id: '{{ $.Values.minio.rootUser }}'
             s3forcepathstyle: true
             insecure: true
-          s3-prod:
-            endpoint: s3.<region>.amazonaws.com
-            bucketnames: loki-prod-chunks,loki-prod-ruler,loki-prod-admin
-            region: <region>
-            access_key_id: <s3-access-key>
-            secret_access_key: <s3-secret-key>
-            s3forcepathstyle: false
+          s3-loki-chunks:
+            endpoint: 's3.example.com'
+            bucketnames: chunks
+            access_key_id: '<s3-access-key>'
+            secret_access_key: '<s3-secret-key>'
+            s3forcepathstyle: true
+            insecure: true
     schema_config:
       configs:
         # Keep old data in MinIO readable
@@ -124,9 +124,9 @@ loki:
             prefix: index_
             period: 24h
         # Write new data to external S3
-        - from: "2026-05-01"
+        - from: "2026-05-01" # Adjust this date as needed based on your retention period. Should be in the near future
           store: tsdb
-          object_store: s3-prod
+          object_store: s3-loki-chunks
           schema: v13
           index:
             prefix: index_
@@ -135,28 +135,30 @@ loki:
 
 Final release (after retention has elapsed):
 
-```yaml
-ignoreMinioDeprecation: false
-minio:
-  enabled: false
+The chart still requires `loki.storage.bucketNames` for helper-generated storage sections such as `common.storage` and ruler storage.
 
+```yaml
 loki:
+  storage:
+    bucketNames:
+      chunks: chunks
+      ruler: ruler
   structuredConfig:
     storage_config:
       named_stores:
         aws:
-          s3-prod:
-            endpoint: s3.<region>.amazonaws.com
-            bucketnames: loki-prod-chunks,loki-prod-ruler,loki-prod-admin
-            region: <region>
-            access_key_id: <s3-access-key>
-            secret_access_key: <s3-secret-key>
-            s3forcepathstyle: false
+          s3-loki-chunks:
+            endpoint: 's3.example.com'
+            bucketnames: chunks
+            access_key_id: '<s3-access-key>'
+            secret_access_key: '<s3-secret-key>'
+            s3forcepathstyle: true
+            insecure: true
     schema_config:
       configs:
         - from: "2026-05-01"
           store: tsdb
-          object_store: s3-prod
+          object_store: s3-loki-chunks
           schema: v13
           index:
             prefix: index_
