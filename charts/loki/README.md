@@ -58,7 +58,7 @@ See the [changelog](https://grafana-community.github.io/helm-charts/changelog/?c
 The built-in MinIO subchart is now **officially deprecated**. Enabling `minio.enabled=true` now fails chart rendering by default.
 
 Actions required:
-1. Configure a dedicated external object storage backend instead of the built-in MinIO dependency (for example: AWS S3, GCS, or Azure Blob).
+1. Configure a dedicated external object storage backend instead of the built-in MinIO dependency (for example: AWS S3, GCS, Azure Blob, or a self-hosted S3-compatible service such as RustFS or Garage).
 2. Deploy a transition release that keeps old MinIO data readable but writes new data to the external store.
 3. Keep both stores configured until old data in MinIO has aged out according to retention.
 4. Remove the MinIO-related config only after retention has fully elapsed.
@@ -164,6 +164,8 @@ loki:
 Reference docs:
 - <https://grafana.com/docs/loki/latest/operations/storage/schema/>
 - <https://grafana.com/docs/loki/latest/configure/storage/>
+- RustFS (self-hosted S3-compatible): <https://docs.rustfs.com/installation/docker/>
+- Garage (self-hosted S3-compatible): <https://garagehq.deuxfleurs.fr/documentation/quick-start/>
 
 ### From 12.x to 13.0.0 ([#258](https://github.com/grafana-community/helm-charts/pull/258))
 
