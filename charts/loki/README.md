@@ -58,7 +58,7 @@ See the [changelog](https://grafana-community.github.io/helm-charts/changelog/?c
 The built-in MinIO subchart is now **officially deprecated**. Enabling `minio.enabled=true` now fails chart rendering by default.
 
 Actions required:
-- Configure and use a dedicated external object storage backend instead of the builtin MinIO dependency.
+- Configure and use a dedicated external object storage backend instead of the built-in MinIO dependency.
 - As a temporary escape hatch, you can bypass the deprecation guard with `ignoreMinioDeprecation=true` while you migrate.
 - Use a schema-based migration approach (no in-place data migration). Add a new schema period that points to your new object store while keeping the old schema/store configured until older data ages out according to retention.
 - Loki supports this by configuring multiple object stores via named storage in schema configuration.
