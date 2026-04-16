@@ -58,12 +58,112 @@ See the [changelog](https://grafana-community.github.io/helm-charts/changelog/?c
 The built-in MinIO subchart is now **officially deprecated**. Enabling `minio.enabled=true` now fails chart rendering by default.
 
 Actions required:
-- Configure and use a dedicated external object storage backend instead of the built-in MinIO dependency (for example: AWS S3, GCS, or Azure Blob).
-- As a temporary escape hatch, you can bypass the deprecation guard with `ignoreMinioDeprecation=true` while you migrate.
-- Use a schema-based migration approach (no in-place data migration). Add a new schema period that points to your new object store while keeping the old schema/store configured until older data ages out according to retention. During this period, old data remains readable from the old store while new data is written to the new store.
-- Decommission the old MinIO store only after your retention period has fully elapsed.
-- Loki supports this by configuring multiple object stores via named storage in schema configuration.
-- See <https://grafana.com/docs/loki/latest/operations/storage/schema/> and <https://grafana.com/docs/loki/latest/configure/storage/>.
+1. Configure a dedicated external object storage backend instead of the built-in MinIO dependency (for example: AWS S3, GCS, or Azure Blob).
+2. Deploy a transition release that keeps old MinIO data readable but writes new data to the external store.
+3. Keep both stores configured until old data in MinIO has aged out according to retention.
+4. Remove the MinIO-related config only after retention has fully elapsed.
+
+Recommended migration values flow:
+
+Before (legacy state using built-in MinIO):
+
+```yaml
+minio:
+  enabled: true
+
+loki:
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+```
+
+Transition release (temporary dual-store period):
+
+```yaml
+# Temporary escape hatch while migrating
+ignoreMinioDeprecation: true
+minio:
+  enabled: true
+
+loki:
+  # Use structuredConfig so you can configure named stores explicitly
+  structuredConfig:
+    storage_config:
+      named_stores:
+        aws:
+          minio:
+            endpoint: loki-minio.loki.svc.cluster.local:9000
+            bucketnames: chunks,ruler,admin
+            access_key_id: <minio-access-key>
+            secret_access_key: <minio-secret-key>
+            s3forcepathstyle: true
+            insecure: true
+          s3-prod:
+            endpoint: s3.<region>.amazonaws.com
+            bucketnames: loki-prod-chunks,loki-prod-ruler,loki-prod-admin
+            region: <region>
+            access_key_id: <s3-access-key>
+            secret_access_key: <s3-secret-key>
+            s3forcepathstyle: false
+    schema_config:
+      configs:
+        # Keep old data in MinIO readable
+        - from: "2024-01-01"
+          store: tsdb
+          object_store: minio
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+        # Write new data to external S3
+        - from: "2026-05-01"
+          store: tsdb
+          object_store: s3-prod
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+```
+
+Final release (after retention has elapsed):
+
+```yaml
+ignoreMinioDeprecation: false
+minio:
+  enabled: false
+
+loki:
+  structuredConfig:
+    storage_config:
+      named_stores:
+        aws:
+          s3-prod:
+            endpoint: s3.<region>.amazonaws.com
+            bucketnames: loki-prod-chunks,loki-prod-ruler,loki-prod-admin
+            region: <region>
+            access_key_id: <s3-access-key>
+            secret_access_key: <s3-secret-key>
+            s3forcepathstyle: false
+    schema_config:
+      configs:
+        - from: "2026-05-01"
+          store: tsdb
+          object_store: s3-prod
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+```
+
+Reference docs:
+- <https://grafana.com/docs/loki/latest/operations/storage/schema/>
+- <https://grafana.com/docs/loki/latest/configure/storage/>
 
 ### From 12.x to 13.0.0 ([#258](https://github.com/grafana-community/helm-charts/pull/258))
 
