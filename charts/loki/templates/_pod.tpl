@@ -244,19 +244,27 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with (coalesce $component.livenessProbe .Values.defaults.livenessProbe .Values.loki.livenessProbe) }}
+      {{/*
+        The `loki.*Probe` defaults target the Loki binary (e.g. /loki/api/v1/status/buildinfo)
+        which the loki-canary container does not serve. Only chain `loki.*Probe` into the
+        coalesce for non-canary targets; the canary's own probe defaults apply.
+      */}}
+      {{- $lokiLivenessProbe := ternary dict .Values.loki.livenessProbe (eq $target "canary") }}
+      {{- $lokiReadinessProbe := ternary dict .Values.loki.readinessProbe (eq $target "canary") }}
+      {{- $lokiStartupProbe := ternary dict .Values.loki.startupProbe (eq $target "canary") }}
+      {{- with (coalesce $component.livenessProbe .Values.defaults.livenessProbe $lokiLivenessProbe) }}
         {{- if .enabled | default true }}
       livenessProbe:
         {{- toYaml (omit . "enabled") | nindent 8 }}
         {{- end }}
       {{- end }}
-      {{- with (coalesce $component.readinessProbe .Values.defaults.readinessProbe .Values.loki.readinessProbe) }}
+      {{- with (coalesce $component.readinessProbe .Values.defaults.readinessProbe $lokiReadinessProbe) }}
         {{- if .enabled | default true }}
       readinessProbe:
         {{- toYaml (omit . "enabled") | nindent 8 }}
         {{- end }}
       {{- end }}
-      {{- with (coalesce $component.startupProbe .Values.defaults.startupProbe .Values.loki.startupProbe) }}
+      {{- with (coalesce $component.startupProbe .Values.defaults.startupProbe $lokiStartupProbe) }}
         {{- if .enabled | default true }}
       startupProbe:
         {{- toYaml (omit . "enabled") | nindent 8 }}
